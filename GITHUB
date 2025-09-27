@@ -1,0 +1,142 @@
+import requests
+import datetime
+import os
+import matplotlib.pyplot as plt
+
+# ===================== CONFIGURATION =====================
+GITHUB_USERNAME = "sanny1724"  # Replace with your GitHub username
+GITHUB_TOKEN = None  # Optional: For higher API rate limits
+LOG_FILE = "github_daily_log.txt"
+WEEK_LOG_FILE = "github_weekly_commits.txt"
+
+tasks = [
+    "✅ Work on a project (new feature or bug fix)",
+    "✅ Update README/documentation",
+    "✅ Learn a Git command or new GitHub feature",
+    "✅ Explore a trending repo or open-source project",
+    "✅ Check notifications/issues",
+    "✅ Push all local commits to GitHub",
+    "✅ Share/plan progress on LinkedIn or portfolio"
+]
+
+# ===================== FUNCTIONS =====================
+
+def get_today_commit_count(username, token=None):
+    today = datetime.date.today()
+    headers = {"Authorization": f"token {token}"} if token else {}
+    url = f"https://api.github.com/users/{username}/events/public"
+    try:
+        response = requests.get(url, headers=headers)
+        events = response.json()
+        commit_count = 0
+        for event in events:
+            if event['type'] == 'PushEvent':
+                event_date = datetime.datetime.strptime(event['created_at'], "%Y-%m-%dT%H:%M:%SZ").date()
+                if event_date == today:
+                    commit_count += len(event['payload']['commits'])
+        return commit_count
+    except Exception as e:
+        print("Error fetching commits:", e)
+        return 0
+
+def log_daily_commits(commits_today):
+    today = datetime.date.today()
+    with open(WEEK_LOG_FILE, "a") as f:
+        f.write(f"{today},{commits_today}\n")
+
+def calculate_streak():
+    if not os.path.exists(WEEK_LOG_FILE):
+        return 0
+    streak = 0
+    with open(WEEK_LOG_FILE, "r") as f:
+        lines = f.readlines()[::-1]  # reverse order
+        for line in lines:
+            date_str, commits = line.strip().split(",")
+            if int(commits) > 0:
+                streak += 1
+            else:
+                break
+    return streak
+
+def display_tasks():
+    print("\n📝 Daily GitHub Routine Checklist:")
+    for i, task in enumerate(tasks, 1):
+        print(f"{i}. {task}")
+
+def mark_completed():
+    completed = input("\nEnter completed task numbers (comma separated): ")
+    completed_nums = [int(num.strip()) for num in completed.split(",") if num.strip().isdigit()]
+    today = datetime.date.today()
+    
+    with open(LOG_FILE, "a") as f:
+        f.write(f"\nDate: {today}\n")
+        for num in completed_nums:
+            if 1 <= num <= len(tasks):
+                f.write(f"- {tasks[num-1]}\n")
+    
+    print("\n✅ Logged completed tasks for today!")
+
+def show_log():
+    if os.path.exists(LOG_FILE):
+        print("\n📊 GitHub Routine Log:")
+        with open(LOG_FILE, "r") as f:
+            print(f.read())
+    else:
+        print("\nNo log found. Start completing tasks today!")
+
+def motivational_message(commits_today, streak):
+    if commits_today > 0:
+        print(f"\n🔥 Great! You made {commits_today} commits today.")
+        print(f"🔥 Current streak: {streak} days!")
+    else:
+        print("\n💪 No commits yet today. Time to code something amazing!")
+
+def plot_weekly_commits():
+    if not os.path.exists(WEEK_LOG_FILE):
+        print("\nNo weekly data to plot yet.")
+        return
+    dates, commits = [], []
+    with open(WEEK_LOG_FILE, "r") as f:
+        for line in f:
+            date_str, commit_count = line.strip().split(",")
+            dates.append(date_str)
+            commits.append(int(commit_count))
+    # Keep last 7 days
+    dates, commits = dates[-7:], commits[-7:]
+    plt.figure(figsize=(8,4))
+    plt.bar(dates, commits, color='skyblue')
+    plt.title("Last 7 Days GitHub Commits")
+    plt.xlabel("Date")
+    plt.ylabel("Number of Commits")
+    plt.xticks(rotation=45)
+    plt.tight_layout()
+    plt.show()
+
+# ===================== MAIN =====================
+
+def main():
+    print("🚀 Welcome to your Ultimate GitHub Daily Tracker!")
+
+    # Track commits
+    commits_today = get_today_commit_count(GITHUB_USERNAME, GITHUB_TOKEN)
+    log_daily_commits(commits_today)
+    streak = calculate_streak()
+    
+    motivational_message(commits_today, streak)
+    
+    display_tasks()
+    
+    mark = input("\nDo you want to mark tasks as completed? (y/n): ").lower()
+    if mark == "y":
+        mark_completed()
+    
+    view_log = input("\nDo you want to view the log? (y/n): ").lower()
+    if view_log == "y":
+        show_log()
+    
+    view_graph = input("\nDo you want to see a graph of last 7 days commits? (y/n): ").lower()
+    if view_graph == "y":
+        plot_weekly_commits()
+
+if __name__ == "__main__":
+    main()
